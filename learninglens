@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrismLearn — Zero-Barrier Classroom Engine</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131b2e;
+      --border: #253352;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #a78bfa;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --font-scale: 1;
+      --letter-space: 0px;
+      --line-h: 1.5;
+      --font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body.mode-yellow {
+      --bg: #000000;
+      --card: #0a0a0a;
+      --border: #ffe600;
+      --text: #ffe600;
+      --muted: #fff380;
+      --accent: #ffe600;
+      --accent2: #ffffff;
+      --good: #ffe600;
+      --warn: #ffffff;
+    }
+
+    body.mode-dyslexia {
+      --bg: #fdf6e3;
+      --card: #f5ebd1;
+      --border: #c5b389;
+      --text: #1e293b;
+      --muted: #475569;
+      --accent: #0369a1;
+      --accent2: #6d28d9;
+      --good: #047857;
+      --warn: #b45309;
+      --letter-space: 0.08em;
+      --line-h: 1.85;
+      --font-family: "Trebuchet MS", Verdana, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-family);
+      font-size: calc(16px * var(--font-scale));
+      letter-spacing: var(--letter-space);
+      line-height: var(--line-h);
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 1.45em; }
+    .subtitle { color: var(--muted); font-size: 0.85em; margin-top: 2px; }
+
+    .bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 10px 12px; border-radius: 12px; margin-bottom: 14px;
+    }
+    .bar-label { font-size: 0.78em; color: var(--muted); font-weight: 700; text-transform: uppercase; margin-right: 4px; }
+
+    button, select, input[type="file"], textarea {
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; font: inherit; font-size: 0.86em; cursor: pointer;
+    }
+    button:hover, button.active {
+      background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700;
+    }
+    button:focus-visible, textarea:focus-visible {
+      outline: 3px solid var(--warn); outline-offset: 2px;
+    }
+    textarea {
+      width: 100%; min-height: 76px; resize: vertical; cursor: text;
+      background: rgba(0,0,0,0.18);
+    }
+
+    .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    body.persona-deafblind .grid { grid-template-columns: 1fr; }
+    body.persona-deafblind #brailleCard { order: -1; border-width: 2px; border-color: var(--accent); }
+    body.persona-deaf #captionCard { order: -1; }
+    body.persona-blind #graphCard { order: -1; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hint { color: var(--muted); font-size: 0.82em; }
+
+    canvas {
+      width: 100%; height: 250px; background: #070a12;
+      border: 1px solid var(--border); border-radius: 10px; touch-action: none; cursor: crosshair;
+    }
+    body.mode-dyslexia canvas { background: #1e293b; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .captions-box {
+      min-height: 120px; max-height: 220px; overflow-y: auto;
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      background: rgba(0,0,0,0.2); font-size: 1.02em;
+    }
+    .tag {
+      display: inline-block; padding: 1px 6px; border-radius: 5px;
+      font-size: 0.72em; font-weight: 800; margin-right: 4px;
+      background: var(--accent2); color: #fff;
+    }
+    body.mode-yellow .tag { background: #ffe600; color: #000; }
+
+    .cue-card {
+      border: 1px dashed var(--accent); border-radius: 10px; padding: 10px;
+      background: rgba(56,189,248,0.08);
+    }
+    .cue-title { font-weight: 800; color: var(--accent); font-size: 0.9em; }
+
+    .braille-strip {
+      font-size: 1.9em; letter-spacing: 0.16em; padding: 10px;
+      border: 1px solid var(--border); border-radius: 10px;
+      background: rgba(0,0,0,0.25); min-height: 58px; overflow-x: auto; white-space: nowrap;
+    }
+    .braille-strip span.active-cell {
+      background: var(--accent); color: #000; border-radius: 6px; padding: 0 3px;
+    }
+    .braille-layout { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .dot-grid {
+      display: grid; grid-template-columns: repeat(2, 28px); gap: 10px;
+      padding: 12px; border: 1px solid var(--border); border-radius: 12px;
+      background: rgba(0,0,0,0.3);
+    }
+    .dot {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 2px solid var(--muted); background: transparent;
+      transition: transform 0.12s, background 0.12s;
+    }
+    .dot.on {
+      background: var(--accent); border-color: var(--accent);
+      transform: scale(1.1); box-shadow: 0 0 10px var(--accent);
+    }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0,0,0,0); white-space: nowrap;
+    }
+    .status { font-size: 0.82em; color: var(--good); }
+  </style>
+</head>
+<body>
+  <div id="announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>PrismLearn — Zero-Barrier Classroom Engine</h1>
+        <div class="subtitle">Audio Graphs • Auto-Tagged Captions • Braille &amp; Haptics • Solo Adaptive UX (TC3)</div>
+      </div>
+      <div class="row">
+        <button id="guideBtn" title="Shortcut: G">Voice Onboarding (G)</button>
+        <button id="fontDownBtn" aria-label="Decrease font size">A-</button>
+        <button id="fontUpBtn" aria-label="Increase font size">A+</button>
+        <button id="modeBtn" title="Shortcut: C">Mode: Dark (C)</button>
+      </div>
+    </header>
+
+    <div class="bar" role="region" aria-label="Sensory Persona Switcher">
+      <span class="bar-label">Persona:</span>
+      <button class="persona-btn active" data-persona="all">All-Access</button>
+      <button class="persona-btn" data-persona="blind">Blind / Low Vision (1)</button>
+      <button class="persona-btn" data-persona="deaf">Deaf / HoH (2)</button>
+      <button class="persona-btn" data-persona="deafblind">Deaf-Blind (3)</button>
+      <button class="persona-btn" data-persona="dyslexia">Dyslexia (4)</button>
+      <span class="hint" id="personaStatus" style="margin-left:auto;">Saved locally • OS contrast auto-detect on</span>
+    </div>
+
+    <div class="bar" role="region" aria-label="Subject Selector">
+      <span class="bar-label">Subject (T):</span>
+      <button class="subj-btn active" data-subject="physics">Physics</button>
+      <button class="subj-btn" data-subject="history">History</button>
+      <button class="subj-btn" data-subject="biology">Biology</button>
+      <button class="subj-btn" data-subject="maths">Maths</button>
+      <button class="subj-btn" data-subject="chemistry">Chemistry</button>
+      <button class="subj-btn" data-subject="custom">Custom Notes</button>
+    </div>
+
+    <div class="grid">
+      <section class="card" id="graphCard" aria-label="Audio-Visual Graph Sonifier">
+        <h2>
+          <span id="graphTitle">Audio-Visual Graph Sonifier (Physics)</span>
+          <span class="hint">Keys: Space, ←/→, S</span>
+        </h2>
+        <div class="row">
+          <select id="presetSelect" aria-label="Select graph or timeline preset"></select>
+          <button id="playGraphBtn">▶ Play Sweep (Space)</button>
+          <button id="speakSummaryBtn">🔊 Summary (S)</button>
+          <button id="clearDrawBtn">Clear Draw</button>
+        </div>
+        <canvas id="graphCanvas" width="600" height="250" aria-label="Interactive sonified graph canvas"></canvas>
+        <div class="row">
+          <label class="hint" for="imgUpload">Photo-to-Graph:</label>
+          <input type="file" id="imgUpload" accept="image/*" />
+          <span class="status" id="readout">Scrub or press Space to hear pitch sweep.</span>
+        </div>
+      </section>
+
+      <section class="card" id="captionCard" aria-label="Smart Live Lecture Captioner">
+        <h2>
+          <span>Smart Live Captioner &amp; Cue Card</span>
+          <span class="hint" id="subjectTagHint">Tags: [FORMULA] [LAW]</span>
+        </h2>
+        <div class="row">
+          <button id="micBtn">🎙 Start Mic</button>
+          <button id="simBtn">▶ Simulate Lecture</button>
+          <button id="clearCapBtn">Clear</button>
+        </div>
+
+        <div id="customBox" style="display:none; flex-direction:column; gap:6px;">
+          <textarea id="customNotesInput" placeholder="Paste notes from any subject (e.g., English, Geography, Commercial Studies)..."></textarea>
+          <div class="row">
+            <button id="loadCustomBtn">Load Into Engine</button>
+            <button id="speakCustomBtn">🔊 Speak Notes</button>
+          </div>
+        </div>
+
+        <div class="captions-box" id="captionsBox" aria-live="polite">
+          <span class="hint">Press <strong>Simulate Lecture</strong> or <strong>Start Mic</strong> to generate auto-tagged captions and Braille output.</span>
+        </div>
+
+        <div class="cue-card">
+          <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+            <span class="cue-title" id="cueTitle">Visual Cue Card</span>
+            <label class="hint">
+              <input type="checkbox" id="examToggle" /> Exam-Ready (Class 10)
+            </label>
+          </div>
+          <div id="cueText">Switch subjects with <strong>T</strong> or run a simulated lecture to populate this adaptive card.</div>
+        </div>
+      </section>
+
+      <section class="card" id="brailleCard" style="grid-column: 1 / -1;" aria-label="Deaf-Blind Braille and Haptic Engine">
+        <h2>
+          <span>Deaf-Blind Braille &amp; Haptic Engine</span>
+          <span class="hint">Key: B to play haptics / audio ticks</span>
+        </h2>
+        <div class="braille-strip" id="brailleStrip" aria-label="Live Unicode Braille output"></div>
+        <div class="braille-layout">
+          <div class="dot-grid" id="dotGrid" aria-label="6-dot tactile Braille cell visualizer">
+            <div class="dot" data-dot="1"></div><div class="dot" data-dot="4"></div>
+            <div class="dot" data-dot="2"></div><div class="dot" data-dot="5"></div>
+            <div class="dot" data-dot="3"></div><div class="dot" data-dot="6"></div>
+          </div>
+          <div style="flex:1; min-width:220px;">
+            <div id="brailleCharInfo" style="font-weight:700; margin-bottom:6px;">Active Cell: —</div>
+            <div class="row">
+              <button id="playBrailleBtn">📳 Play Haptic Strip (B)</button>
+              <button id="exportBrfBtn">⬇ Export .BRF</button>
+              <label class="hint"><input type="checkbox" id="audioTickToggle" checked /> Laptop Audio Ticks</label>
+            </div>
+            <div class="hint" style="margin-top:6px;">
+              Uses <code>navigator.vibrate</code> on phones and optional Web Audio ticks on laptops so every dot pattern is felt or heard.
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const subjects = {
+      physics: {
+        label: "Physics",
+        tagHint: "Tags: [FORMULA] [LAW]",
+        presets: [
+          {
+            id: "ohm", name: "Ohm's Law (V-I Linear)",
+            points: Array.from({length: 25}, (_, i) => ({ x: i, y: i * 4, note: `V=${i*4}V at I=${i}A` })),
+            simple: "More voltage pushes more current in a straight line.",
+            exam: "Ohm's Law: V = IR at constant temperature. Slope of V-I graph gives resistance (R)."
+          },
+          {
+            id: "proj", name: "Distance-Time (Accelerated)",
+            points: Array.from({length: 25}, (_, i) => ({ x: i, y: (i * i) / 6, note: `t=${i}s` })),
+            simple: "The object speeds up, so the curve bends steeper.",
+            exam: "s = ut + 1/2 at². Curving upward distance-time graph indicates positive acceleration."
+          }
+        ],
+        lecture: [
+          "According to Ohm's Law, voltage across a conductor is directly proportional to current.",
+          "The formula V = I * R shows that the V-I graph is a straight line through the origin.",
+          "The slope of this graph represents electrical resistance measured in Ohms."
+        ],
+        tagger: (t) => t
+          .replace(/(Ohm's Law)/gi, '<span class="tag">[LAW]</span>$1')
+          .replace(/(V\s*=\s*I\s*\*\s*R)/gi, '<span class="tag">[FORMULA]</span>$1')
+      },
+      history: {
+        label: "History",
+        tagHint: "Tags: [EVENT] [DATE]",
+        presets: [
+          {
+            id: "ind", name: "Freedom Movement Timeline (1919–1947)",
+            points: [
+              { x: 1919, y: 20, note: "1919: Jallianwala Bagh" },
+              { x: 1920, y: 40, note: "1920: Non-Cooperation Movement" },
+              { x: 1922, y: 25, note: "1922: Chauri Chaura Incident" },
+              { x: 1930, y: 70, note: "1930: Dandi Salt March" },
+              { x: 1942, y: 88, note: "1942: Quit India Movement" },
+              { x: 1947, y: 100, note: "1947: Indian Independence" }
+            ],
+            simple: "Pitch climbs as India's freedom movement grows from 1919 to 1947.",
+            exam: "Key milestones: Non-Cooperation (1920), Chauri Chaura withdrawal (1922), Civil Disobedience (1930), Quit India (1942), Independence (1947)."
+          }
+        ],
+        lecture: [
+          "In 1920, Mahatma Gandhi launched the Non-Cooperation Movement.",
+          "After the Chauri Chaura incident in 1922, the movement was called off.",
+          "The Quit India Movement in 1942 demanded an immediate end to British rule."
+        ],
+        tagger: (t) => t
+          .replace(/\b(19\d\d)\b/g, '<span class="tag">[DATE]</span>$1')
+          .replace(/(Non-Cooperation Movement|Chauri Chaura|Quit India Movement)/gi, '<span class="tag">[EVENT]</span>$1')
+      },
+      biology: {
+        label: "Biology",
+        tagHint: "Tags: [PROCESS] [ORGAN]",
+        presets: [
+          {
+            id: "enzyme", name: "Enzyme Activity vs Temperature",
+            points: Array.from({length: 25}, (_, i) => {
+              const temp = i * 2.5;
+              const y = Math.max(2, 100 * Math.exp(-Math.pow((temp - 37) / 14, 2)));
+              return { x: temp, y, note: `${temp.toFixed(0)}°C` };
+            }),
+            simple: "Activity peaks at body temperature (37°C) and drops when too hot.",
+            exam: "Enzymes reach optimum activity near 37°C; higher temperatures denature the active site."
+          }
+        ],
+        lecture: [
+          "Photosynthesis occurs inside the chloroplast using sunlight, water, and carbon dioxide.",
+          "Enzyme activity peaks at 37 degrees Celsius in the human body.",
+          "Beyond optimum temperature, denaturation stops the biochemical process."
+        ],
+        tagger: (t) => t
+          .replace(/(Photosynthesis|denaturation|Enzyme activity)/gi, '<span class="tag">[PROCESS]</span>$1')
+          .replace(/(chloroplast|human body)/gi, '<span class="tag">[ORGAN]</span>$1')
+      },
+      maths: {
+        label: "Maths",
+        tagHint: "Tags: [THEOREM] [EQUATION]",
+        presets: [
+          {
+            id: "quad", name: "Quadratic: y = x² - 4x + 3",
+            points: Array.from({length: 25}, (_, i) => {
+              const x = (i - 4) * 0.5;
+              const y = x * x - 4 * x + 3;
+              return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), note: `x=${x.toFixed(1)}, y=${y.toFixed(1)}` };
+            }),
+            simple: "A U-shaped curve that dips to its lowest point at x = 2.",
+            exam: "y = x² - 4x + 3 has roots at x = 1 and x = 3, with vertex (minimum) at (2, -1)."
+          },
+          {
+            id: "sine", name: "Sine Wave: y = sin(x)",
+            points: Array.from({length: 25}, (_, i) => {
+              const x = i * 15;
+              const y = 50 + 40 * Math.sin((x * Math.PI) / 180);
+              return { x, y, note: `${x}°` };
+            }),
+            simple: "A smooth wave going up and down evenly.",
+            exam: "sin(θ) oscillates smoothly between -1 and +1 with a period of 360°."
+          }
+        ],
+        lecture: [
+          "By the Factor Theorem, if f(a) = 0 then (x - a) is a factor of the polynomial.",
+          "For the quadratic equation y = x² - 4x + 3, the roots are x = 1 and x = 3.",
+          "The vertex lies at the axis of symmetry, giving the minimum value at x = 2."
+        ],
+        tagger: (t) => t
+          .replace(/(Factor Theorem|axis of symmetry)/gi, '<span class="tag">[THEOREM]</span>$1')
+          .replace(/(y\s*=\s*x²\s*-\s*4x\s*\+\s*3|f\(a\)\s*=\s*0|x\s*=\s*[123])/gi, '<span class="tag">[EQUATION]</span>$1')
+      },
+      chemistry: {
+        label: "Chemistry",
+        tagHint: "Tags: [REACTION] [ELEMENT]",
+        presets: [
+          {
+            id: "exo", name: "Exothermic Energy Profile (ΔH < 0)",
+            points: [
+              { x: 0, y: 55, note: "Reactants" },
+              { x: 2, y: 60, note: "Heating" },
+              { x: 4, y: 82, note: "Approaching Ea" },
+              { x: 6, y: 95, note: "Activation Energy Peak" },
+              { x: 8, y: 65, note: "Bonds Forming" },
+              { x: 10, y: 25, note: "Products (Lower Energy)" },
+              { x: 12, y: 22, note: "Stable Products" }
+            ],
+            simple: "Energy climbs over a hill, then drops lower as heat is released.",
+            exam: "Exothermic reaction (ΔH < 0): products have lower potential energy than reactants after crossing activation energy Ea."
+          }
+        ],
+        lecture: [
+          "In an exothermic reaction, heat energy is released to the surroundings.",
+          "Hydrogen reacts with Oxygen to form water with a negative enthalpy change.",
+          "A catalyst lowers the activation energy peak without being consumed."
+        ],
+        tagger: (t) => t
+          .replace(/(exothermic reaction|enthalpy change|activation energy)/gi, '<span class="tag">[REACTION]</span>$1')
+          .replace(/(Hydrogen|Oxygen|catalyst)/gi, '<span class="tag">[ELEMENT]</span>$1')
+      },
+      custom: {
+        label: "Custom Notes",
+        tagHint: "Tags: [KEY]",
+        presets: [
+          {
+            id: "flat", name: "Draw Any Curve or Upload Photo",
+            points: Array.from({length: 20}, (_, i) => ({ x: i, y: 50, note: `Point ${i}` })),
+            simple: "Paste notes on the right, draw a curve here, or upload any graph photo.",
+            exam: "Custom mode adapts captions, Braille haptics, and speech to any subject text."
+          }
+        ],
+        lecture: [
+          "Custom Notes mode is ready. Paste any textbook paragraph and click Load Into Engine."
+        ],
+        tagger: (t) => t.replace(/\b(important|exam|note|definition|formula)\b/gi, '<span class="tag">[KEY]</span>$1')
+      }
+    };
+
+    const BRAILLE_MAP = {
+      a:[1], b:[1,2], c:[1,4], d:[1,4,5], e:[1,5], f:[1,2,4], g:[1,2,4,5],
+      h:[1,2,5], i:[2,4], j:[2,4,5], k:[1,3], l:[1,2,3], m:[1,3,4], n:[1,3,4,5],
+      o:[1,3,5], p:[1,2,3,4], q:[1,2,3,4,5], r:[1,2,3,5], s:[2,3,4], t:[2,3,4,5],
+      u:[1,3,6], v:[1,2,3,6], w:[2,4,5,6], x:[1,3,4,6], y:[1,3,4,5,6], z:[1,3,5,6],
+      " ":[], ".":[2,5,6], ",":[2], "-":[3,6], "=":[2,3,5,6],
+      "1":[1], "2":[1,2], "3":[1,4], "4":[1,4,5], "5":[1,5], "6":[1,2,4], "7":[1,2,4,5], "8":[1,2,5], "9":[2,4], "0":[2,4,5]
+    };
+    const dotsToUnicode = (dots) => {
+      const bits = {1:1,2:2,3:4,4:8,5:16,6:32};
+      return String.fromCharCode(0x2800 + dots.reduce((s, d) => s + (bits[d] || 0), 0));
+    };
+
+    let currentSubject = localStorage.getItem("pl_subject") || "physics";
+    let currentPoints = [];
+    let currentPreset = null;
+    let currentMode = localStorage.getItem("pl_mode") || (window.matchMedia("(prefers-contrast: more)").matches ? "yellow" : "dark");
+    let fontScale = parseFloat(localStorage.getItem("pl_font") || "1");
+    let currentPersona = localStorage.getItem("pl_persona") || "all";
+    let lastBrailleText = "prismlearn ready";
+    let scrubIndex = 0;
+    let audioCtx = null;
+    let isDrawing = false;
+    let simTimer = null;
+
+    const canvas = document.getElementById("graphCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function announce(msg) {
+      const el = document.getElementById("announcer");
+      el.textContent = "";
+      setTimeout(() => { el.textContent = msg; }, 20);
+    }
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = currentPersona === "blind" ? 1.05 : 0.98;
+      window.speechSynthesis.speak(u);
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(normY, normX, dur = 0.08) {
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const panner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+      osc.type = "sine";
+      osc.frequency.value = 220 + normY * 660;
+      gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      if (panner) {
+        panner.pan.value = normX * 2 - 1;
+        gain.connect(panner);
+        panner.connect(audioCtx.destination);
+      } else {
+        gain.connect(audioCtx.destination);
+      }
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur + 0.01);
+    }
+
+    function applyMode(mode) {
+      currentMode = mode;
+      document.body.classList.remove("mode-yellow", "mode-dyslexia");
+      if (mode === "yellow") document.body.classList.add("mode-yellow");
+      if (mode === "dyslexia") document.body.classList.add("mode-dyslexia");
+      const labels = { dark: "Dark", yellow: "Yellow/Black", dyslexia: "Dyslexia" };
+      document.getElementById("modeBtn").textContent = `Mode: ${labels[mode]} (C)`;
+      localStorage.setItem("pl_mode", mode);
+      drawGraph();
+    }
+
+    function applyFont(scale) {
+      fontScale = Math.min(1.4, Math.max(0.85, scale));
+      document.documentElement.style.setProperty("--font-scale", fontScale.toFixed(2));
+      localStorage.setItem("pl_font", fontScale.toFixed(2));
+    }
+
+    function applyPersona(p, speakIt = true) {
+      currentPersona = p;
+      document.body.classList.remove("persona-blind", "persona-deaf", "persona-deafblind", "persona-dyslexia");
+      if (p !== "all") document.body.classList.add(`persona-${p}`);
+      document.querySelectorAll(".persona-btn").forEach(b => b.classList.toggle("active", b.dataset.persona === p));
+      if (p === "blind") applyMode("yellow");
+      if (p === "dyslexia") applyMode("dyslexia");
+      if (p === "deafblind") applyMode("yellow");
+      localStorage.setItem("pl_persona", p);
+      const msg = `Persona set to ${p}`;
+      document.getElementById("personaStatus").textContent = `Active: ${p} (saved locally)`;
+      announce(msg);
+      if (speakIt && (p === "blind" || p === "all")) speak(msg);
+    }
+
+    function loadSubject(key) {
+      currentSubject = subjects[key] ? key : "physics";
+      localStorage.setItem("pl_subject", currentSubject);
+      const subj = subjects[currentSubject];
+      document.querySelectorAll(".subj-btn").forEach(b => b.classList.toggle("active", b.dataset.subject === currentSubject));
+      document.getElementById("graphTitle").textContent = `Audio-Visual Graph Sonifier (${subj.label})`;
+      document.getElementById("subjectTagHint").textContent = subj.tagHint;
+      document.getElementById("customBox").style.display = currentSubject === "custom" ? "flex" : "none";
+
+      const sel = document.getElementById("presetSelect");
+      sel.innerHTML = "";
+      subj.presets.forEach((p, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx; opt.textContent = p.name;
+        sel.appendChild(opt);
+      });
+      loadPreset(0);
+      announce(`Switched to ${subj.label}`);
+    }
+
+    function loadPreset(idx) {
+      currentPreset = subjects[currentSubject].presets[idx] || subjects[currentSubject].presets[0];
+      currentPoints = currentPreset.points.map(p => ({ ...p }));
+      scrubIndex = 0;
+      updateCueCard();
+      drawGraph();
+      updateBraille(currentPreset.name);
+    }
+
+    function updateCueCard() {
+      if (!currentPreset) return;
+      const isExam = document.getElementById("examToggle").checked;
+      document.getElementById("cueTitle").textContent = isExam ? `Exam-Ready Cue Card (${subjects[currentSubject].label})` : `Simple ELI10 Cue Card (${subjects[currentSubject].label})`;
+      document.getElementById("cueText").textContent = isExam ? currentPreset.exam : currentPreset.simple;
+    }
+
+    function drawGraph(highlightIdx = -1) {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      if (!currentPoints.length) return;
+      const ys = currentPoints.map(p => p.y);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const spanY = maxY - minY || 1;
+      const pad = 28;
+      const accent = getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#38bdf8";
+
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const gy = pad + (g / 4) * (h - pad * 2);
+        ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(w - pad, gy); ctx.stroke();
+      }
+
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      currentPoints.forEach((p, i) => {
+        const px = pad + (i / Math.max(1, currentPoints.length - 1)) * (w - pad * 2);
+        const py = h - pad - ((p.y - minY) / spanY) * (h - pad * 2);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      if (highlightIdx >= 0 && currentPoints[highlightIdx]) {
+        const p = currentPoints[highlightIdx];
+        const px = pad + (highlightIdx / Math.max(1, currentPoints.length - 1)) * (w - pad * 2);
+        const py = h - pad - ((p.y - minY) / spanY) * (h - pad * 2);
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function scrubTo(idx, shouldSpeak = false) {
+      if (!currentPoints.length) return;
+      scrubIndex = Math.max(0, Math.min(currentPoints.length - 1, idx));
+      const ys = currentPoints.map(p => p.y);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const normY = (currentPoints[scrubIndex].y - minY) / (maxY - minY || 1);
+      const normX = scrubIndex / Math.max(1, currentPoints.length - 1);
+      playTone(normY, normX, 0.09);
+      if (navigator.vibrate && (normY > 0.9 || normY < 0.1)) navigator.vibrate(30);
+      drawGraph(scrubIndex);
+      const p = currentPoints[scrubIndex];
+      const msg = p.note || `x=${p.x}, y=${Number(p.y).toFixed(1)}`;
+      document.getElementById("readout").textContent = msg;
+      if (shouldSpeak) speak(msg);
+    }
+
+    function playSweep() {
+      if (!currentPoints.length) return;
+      let i = 0;
+      const step = () => {
+        if (i >= currentPoints.length) return;
+        scrubTo(i, false);
+        i++;
+        setTimeout(step, currentSubject === "history" ? 420 : 95);
+      };
+      step();
+    }
+
+    function appendCaption(text) {
+      const box = document.getElementById("captionsBox");
+      if (box.querySelector(".hint")) box.innerHTML = "";
+      const tagged = subjects[currentSubject].tagger(text);
+      const p = document.createElement("div");
+      p.style.marginBottom = "6px";
+      p.innerHTML = tagged;
+      box.appendChild(p);
+      box.scrollTop = box.scrollHeight;
+      updateBraille(text);
+    }
+
+    function simulateLecture() {
+      clearInterval(simTimer);
+      const lines = subjects[currentSubject].lecture;
+      let i = 0;
+      document.getElementById("captionsBox").innerHTML = "";
+      appendCaption(lines[i++]);
+      simTimer = setInterval(() => {
+        if (i >= lines.length) { clearInterval(simTimer); return; }
+        appendCaption(lines[i++]);
+      }, 1700);
+    }
+
+    function updateBraille(text) {
+      lastBrailleText = (text || "").toLowerCase().slice(0, 60);
+      const strip = document.getElementById("brailleStrip");
+      strip.innerHTML = "";
+      [...lastBrailleText].forEach((ch, idx) => {
+        const dots = BRAILLE_MAP[ch] || [];
+        const span = document.createElement("span");
+        span.textContent = dotsToUnicode(dots);
+        span.dataset.ch = ch;
+        span.dataset.idx = idx;
+        span.onclick = () => showBrailleCell(ch, dots, span);
+        strip.appendChild(span);
+      });
+    }
+
+    function showBrailleCell(ch, dots, el) {
+      document.querySelectorAll(".braille-strip span").forEach(s => s.classList.remove("active-cell"));
+      if (el) el.classList.add("active-cell");
+      document.querySelectorAll(".dot").forEach(d => d.classList.toggle("on", dots.includes(Number(d.dataset.dot))));
+      document.getElementById("brailleCharInfo").textContent = `Active Cell: "${ch === " " ? "SPACE" : ch.toUpperCase()}" • Dots: ${dots.length ? dots.join("-") : "none"}`;
+    }
+
+    function playBrailleStrip() {
+      const spans = [...document.querySelectorAll(".braille-strip span")];
+      let i = 0;
+      const tick = document.getElementById("audioTickToggle").checked;
+      const next = () => {
+        if (i >= spans.length) return;
+        const sp = spans[i++];
+        const ch = sp.dataset.ch;
+        const dots = BRAILLE_MAP[ch] || [];
+        showBrailleCell(ch, dots, sp);
+        if (dots.length) {
+          if (navigator.vibrate) navigator.vibrate(dots.map(() => 35));
+          if (tick) playTone(dots.length / 6, 0.5, 0.06);
+        }
+        setTimeout(next, 240);
+      };
+      next();
+    }
+
+    function exportBrf() {
+      const out = [...lastBrailleText].map(ch => dotsToUnicode(BRAILLE_MAP[ch] || [])).join("");
+      const blob = new Blob([out], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "prismlearn-notes.brf";
+      a.click();
+    }
+
+    // Event bindings
+    document.getElementById("modeBtn").onclick = () => {
+      const order = ["dark", "yellow", "dyslexia"];
+      applyMode(order[(order.indexOf(currentMode) + 1) % order.length]);
+    };
+    document.getElementById("fontUpBtn").onclick = () => applyFont(fontScale + 0.1);
+    document.getElementById("fontDownBtn").onclick = () => applyFont(fontScale - 0.1);
+    document.getElementById("guideBtn").onclick = () => {
+      const msg = "Welcome to PrismLearn. Press 1 for Blind mode, 2 for Deaf mode, 3 for Deaf-Blind Braille mode, 4 for Dyslexia mode. Press T to switch subjects, Space to hear the graph, S for a spoken summary, and B to play Braille haptics.";
+      announce(msg);
+      speak(msg);
+    };
+    document.querySelectorAll(".persona-btn").forEach(b => b.onclick = () => applyPersona(b.dataset.persona));
+    document.querySelectorAll(".subj-btn").forEach(b => b.onclick = () => loadSubject(b.dataset.subject));
+    document.getElementById("presetSelect").onchange = (e) => loadPreset(Number(e.target.value));
+    document.getElementById("playGraphBtn").onclick = playSweep;
+    document.getElementById("speakSummaryBtn").onclick = () => speak(document.getElementById("cueText").textContent);
+    document.getElementById("clearDrawBtn").onclick = () => { currentPoints = []; drawGraph(); };
+    document.getElementById("simBtn").onclick = simulateLecture;
+    document.getElementById("clearCapBtn").onclick = () => { clearInterval(simTimer); document.getElementById("captionsBox").innerHTML = ""; };
+    document.getElementById("examToggle").onchange = updateCueCard;
+    document.getElementById("playBrailleBtn").onclick = playBrailleStrip;
+    document.getElementById("exportBrfBtn").onclick = exportBrf;
+
+    document.getElementById("loadCustomBtn").onclick = () => {
+      const text = document.getElementById("customNotesInput").value.trim();
+      if (!text) return;
+      document.getElementById("captionsBox").innerHTML = "";
+      text.split(/(?<=[.!?])\s+/).forEach(s => appendCaption(s));
+      document.getElementById("cueTitle").textContent = "Custom Notes Cue Card";
+      document.getElementById("cueText").textContent = text.slice(0, 180) + (text.length > 180 ? "..." : "");
+    };
+    document.getElementById("speakCustomBtn").onclick = () => {
+      const text = document.getElementById("customNotesInput").value.trim();
+      if (text) speak(text);
+    };
+
+    // Mic live captions
+    let rec = null;
+    document.getElementById("micBtn").onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        appendCaption("Live speech recognition is unavailable in this browser. Use Simulate Lecture or Custom Notes.");
+        return;
+      }
+      if (rec) { rec.stop(); rec = null; document.getElementById("micBtn").textContent = "🎙 Start Mic"; return; }
+      rec = new SR();
+      rec.continuous = true; rec.interimResults = false; rec.lang = "en-IN";
+      rec.onresult = (e) => {
+        const res = e.results[e.results.length - 1][0].transcript;
+        appendCaption(res);
+      };
+      rec.onerror = () => { rec = null; document.getElementById("micBtn").textContent = "🎙 Start Mic"; };
+      rec.start();
+      document.getElementById("micBtn").textContent = "⏹ Stop Mic";
+    };
+
+    // Freehand drawing
+    const getCanvasPos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: cx - r.left, y: cy - r.top, w: r.width, h: r.height };
+    };
+    const startDraw = (e) => { isDrawing = true; currentPoints = []; addDraw(e); };
+    const addDraw = (e) => {
+      if (!isDrawing) return;
+      const p = getCanvasPos(e);
+      const yVal = Math.max(0, Math.min(100, ((p.h - p.y) / p.h) * 100));
+      currentPoints.push({ x: currentPoints.length, y: yVal, note: `Drawn y=${yVal.toFixed(0)}` });
+      playTone(yVal / 100, p.x / p.w, 0.04);
+      drawGraph();
+    };
+    const endDraw = () => { isDrawing = false; };
+    canvas.addEventListener("mousedown", startDraw);
+    canvas.addEventListener("mousemove", addDraw);
+    window.addEventListener("mouseup", endDraw);
+    canvas.addEventListener("touchstart", (e) => { e.preventDefault(); startDraw(e); });
+    canvas.addEventListener("touchmove", (e) => { e.preventDefault(); addDraw(e); });
+    window.addEventListener("touchend", endDraw);
+
+    // Photo-to-Graph extraction
+    document.getElementById("imgUpload").onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        const off = document.createElement("canvas");
+        off.width = 48; off.height = 48;
+        const octx = off.getContext("2d");
+        octx.drawImage(img, 0, 0, 48, 48);
+        const data = octx.getImageData(0, 0, 48, 48).data;
+        const pts = [];
+        for (let x = 0; x < 48; x++) {
+          let bestY = 24, darkest = 255;
+          for (let y = 0; y < 48; y++) {
+            const i = (y * 48 + x) * 4;
+            const lum = (data[i] + data[i+1] + data[i+2]) / 3;
+            if (lum < darkest) { darkest = lum; bestY = y; }
+          }
+          pts.push({ x, y: (48 - bestY) * 2, note: `Photo col ${x}` });
+        }
+        currentPoints = pts;
+        drawGraph();
+        document.getElementById("readout").textContent = "Photo curve extracted! Press Space to hear it.";
+        playSweep();
+      };
+      img.src = URL.createObjectURL(file);
+    };
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      const k = e.key.toLowerCase();
+      if (e.code === "Space") { e.preventDefault(); playSweep(); }
+      else if (k === "arrowright") scrubTo(scrubIndex + 1, true);
+      else if (k === "arrowleft") scrubTo(scrubIndex - 1, true);
+      else if (k === "s") speak(document.getElementById("cueText").textContent);
+      else if (k === "b") playBrailleStrip();
+      else if (k === "c") document.getElementById("modeBtn").click();
+      else if (k === "g") document.getElementById("guideBtn").click();
+      else if (k === "t") {
+        const keys = Object.keys(subjects);
+        loadSubject(keys[(keys.indexOf(currentSubject) + 1) % keys.length]);
+      }
+      else if (["1","2","3","4"].includes(k)) {
+        const map = { "1": "blind", "2": "deaf", "3": "deafblind", "4": "dyslexia" };
+        applyPersona(map[k]);
+      }
+    });
+
+    // Init
+    applyFont(fontScale);
+    applyMode(currentMode);
+    applyPersona(currentPersona, false);
+    loadSubject(currentSubject);
+  </script>
+</body>
+</html>
